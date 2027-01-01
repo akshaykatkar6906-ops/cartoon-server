@@ -1,124 +1,101 @@
 import os
-import asyncio
+import gc
 import requests
 from urllib.parse import quote
 from gtts import gTTS
-
 from flask import Flask, request, send_file, jsonify
-from moviepy.editor import (
-    ImageClip,
-    AudioFileClip,
-    concatenate_videoclips
-)
+from moviepy.editor import ImageClip, AudioFileClip, concatenate_videoclips
 
 app = Flask(__name__)
 
 API_KEY = os.environ.get("POLLINATIONS_API_KEY")
 
-async def create_voice(text, output_audio, lang="hi"):
+def create_voice(text, output_audio, lang="hi"):
     tts_lang = "hi" if lang == "hi" else "mr"
-    tts = gTTS(text=text, lang=tts_lang)
+    tts = gTTS(text=text, lang=tts_lang, slow=False)
     tts.save(output_audio)
-    
-        
-        
-        
-    
 
-    
-    
+def add_zoom_animation(image_path, duration):
+    # Creates a smooth 2D cartoon zoom-in animation effect
+    base_clip = ImageClip(image_path).set_duration(duration)
+    w, h = base_clip.size
+    animated_clip = base_clip.resize(lambda t: 1 + 0.04 * t)
+    animated_clip = animated_clip.set_position(("center", "center"))
+    return animated_clip.on_color(size=(w, h), color=(0, 0, 0), pos=("center", "center"))
 
+@app.route("/", methods=["GET"])
+def home():
+    return "2D Cartoon Animation Server is Running!", 200
 
 @app.route("/generate", methods=["GET"])
 def generate_video():
-
     prompt_text = request.args.get(
         "text",
-        "Ek garib kisan aur uska beta gaon mein rehte the."
+        "Ek pyara bandar jungle mein ghoom raha hai."
     )
-
     lang = request.args.get("lang", "hi")
 
-    if not API_KEY:
-        return jsonify({
-            "error": "Pollinations API key missing"
-        }), 500
-
     audio_file = "voice.mp3"
-    output_video = "cartoon_15sec.mp4"
-
+    output_video = "cartoon_10sec.mp4"
     clips = []
+    audio_clip = None
+    final_video = None
 
     try:
-        # Generate Hindi or Marathi voice
-        asyncio.run(
-            create_voice(prompt_text, audio_file, lang)
-        )
-
+        # 1. Generate Voice (Hindi or Marathi)
+        create_voice(prompt_text, audio_file, lang)
         audio_clip = AudioFileClip(audio_file)
 
-        # Exactly 15 seconds
-        total_duration = 15
-        num_scenes = 3
+        # 2. Generate 2 Animated 2D Cartoon Scenes (5 sec each = 10 sec total)
+        total_duration = 10
+        num_scenes = 2
         scene_duration = 5
 
         for i in range(num_scenes):
-
             scene_prompt = (
-                f"2D cartoon animation, Indian village, "
+                f"2D cartoon animation background and characters, "
                 f"{prompt_text}, scene {i+1}, "
-                f"colorful children's cartoon, "
-                f"consistent characters, 16:9"
+                f"vibrant colorful kids storybook illustration, "
+                f"clean vector art style, expressive characters"
             )
 
             img_url = (
-                "https://gen.pollinations.ai/image/"
+                "https://pollinations.ai"
                 + quote(scene_prompt, safe="")
-                + "?width=768&height=432"
-                + "&model=black-forest-labs/flux.1-schnell"
+                + "?width=512&height=288&nologo=true&model=flux"
             )
 
-            headers = {
-                "Authorization": f"Bearer {API_KEY}"
-            }
+            headers = {}
+            if API_KEY:
+                headers["Authorization"] = f"Bearer {API_KEY}"
 
-            response = requests.get(
-                img_url,
-                headers=headers,
-                timeout=180
-            )
-
+            response = requests.get(img_url, headers=headers, timeout=180)
             response.raise_for_status()
 
             img_path = f"scene_{i}.jpg"
-
             with open(img_path, "wb") as f:
                 f.write(response.content)
 
-            clip = ImageClip(img_path).set_duration(
-                scene_duration
-            )
+            # Add smooth zoom animation to the 2D cartoon scene
+            anim_clip = add_zoom_animation(img_path, scene_duration)
+            clips.append(anim_clip)
 
-            clips.append(clip)
+        # 3. Join Animated Scenes
+        final_video = concatenate_videoclips(clips, method="compose")
 
-        # Join scenes
-        final_video = concatenate_videoclips(
-            clips,
-            method="compose"
-        )
-
-        # Add voice
-        voice_clip = audio_clip.subclip(
-            0, min(audio_clip.duration, total_duration)
-        )
-
+        # 4. Sync Voice Audio with Video
+        voice_duration = min(audio_clip.duration, total_duration)
+        voice_clip = audio_clip.subclip(0, voice_duration)
         final_video = final_video.set_audio(voice_clip)
 
+        # 5. Export Lightweight 10-sec Animated MP4
         final_video.write_videofile(
             output_video,
-            fps=24,
+            fps=12,
             codec="libx264",
-            audio_codec="aac"
+            audio_codec="aac",
+            preset="ultrafast",
+            threads=1
         )
 
         return send_file(
@@ -132,9 +109,22 @@ def generate_video():
 
     finally:
         for clip in clips:
-            clip.close()
-
+            try:
+                clip.close()
+            except Exception:
+                pass
+        if audio_clip:
+            try:
+                audio_clip.close()
+            except Exception:
+                pass
+        if final_video:
+            try:
+                final_video.close()
+            except Exception:
+                pass
+        gc.collect()
 
 if __name__ == "__main__":
-    port = int(os.environ.get("PORT", 7860))
+    port = int(os.environ.get("PORT", 10000))
     app.run(host="0.0.0.0", port=port)
