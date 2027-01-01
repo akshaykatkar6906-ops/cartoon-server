@@ -16,7 +16,6 @@ def create_voice(text, output_audio, lang="hi"):
     tts.save(output_audio)
 
 def add_zoom_animation(image_path, duration):
-    # Creates a smooth 2D cartoon zoom-in animation effect
     base_clip = ImageClip(image_path).set_duration(duration)
     w, h = base_clip.size
     animated_clip = base_clip.resize(lambda t: 1 + 0.04 * t)
@@ -35,6 +34,9 @@ def generate_video():
     )
     lang = request.args.get("lang", "hi")
 
+    if not API_KEY:
+        return jsonify({"error": "Pollinations API key missing"}), 500
+
     audio_file = "voice.mp3"
     output_video = "cartoon_10sec.mp4"
     clips = []
@@ -42,7 +44,7 @@ def generate_video():
     final_video = None
 
     try:
-        # 1. Generate Voice (Hindi or Marathi)
+        # 1. Generate Voice
         create_voice(prompt_text, audio_file, lang)
         audio_clip = AudioFileClip(audio_file)
 
@@ -59,16 +61,14 @@ def generate_video():
                 f"clean vector art style, expressive characters"
             )
 
+            # ही लिंक बरोबर /image/ सह दिली आहे
             img_url = (
                 "https://pollinations.ai"
                 + quote(scene_prompt, safe="")
-                + "?width=512&height=288&nologo=true&model=flux"
+                + "?width=512&height=288&nologo=true&model=black-forest-labs/flux.1-schnell"
             )
 
-            headers = {}
-            if API_KEY:
-                headers["Authorization"] = f"Bearer {API_KEY}"
-
+            headers = {"Authorization": f"Bearer {API_KEY}"}
             response = requests.get(img_url, headers=headers, timeout=180)
             response.raise_for_status()
 
@@ -76,7 +76,6 @@ def generate_video():
             with open(img_path, "wb") as f:
                 f.write(response.content)
 
-            # Add smooth zoom animation to the 2D cartoon scene
             anim_clip = add_zoom_animation(img_path, scene_duration)
             clips.append(anim_clip)
 
