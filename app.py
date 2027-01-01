@@ -2,7 +2,7 @@ import os
 import asyncio
 import requests
 from urllib.parse import quote
-import edge_tts
+from gtts import gTTS
 
 from flask import Flask, request, send_file, jsonify
 from moviepy.editor import (
@@ -16,14 +16,17 @@ app = Flask(__name__)
 API_KEY = os.environ.get("POLLINATIONS_API_KEY")
 
 async def create_voice(text, output_audio, lang="hi"):
-    voice = (
-        "hi-IN-MadhurNeural"
-        if lang == "hi"
-        else "mr-IN-ManoharNeural"
-    )
+    tts_lang = "hi" if lang == "hi" else "mr"
+    tts = gTTS(text=text, lang=tts_lang)
+    tts.save(output_audio)
+    
+        
+        
+        
+    
 
-    communicate = edge_tts.Communicate(text, voice)
-    await communicate.save(output_audio)
+    
+    
 
 
 @app.route("/generate", methods=["GET"])
