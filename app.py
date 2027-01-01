@@ -44,14 +44,14 @@ def generate_video():
     final_video = None
 
     try:
-        # 1. Generate Voice
         create_voice(prompt_text, audio_file, lang)
         audio_clip = AudioFileClip(audio_file)
 
-        # 2. Generate 2 Animated 2D Cartoon Scenes (5 sec each = 10 sec total)
         total_duration = 10
         num_scenes = 2
         scene_duration = 5
+
+        base_url = "https://" + "gen.pollinations.ai/image/"
 
         for i in range(num_scenes):
             scene_prompt = (
@@ -61,9 +61,8 @@ def generate_video():
                 f"clean vector art style, expressive characters"
             )
 
-            # ही लिंक बरोबर /image/ सह दिली आहे
             img_url = (
-                "https://pollinations.ai"
+                base_url
                 + quote(scene_prompt, safe="")
                 + "?width=512&height=288&nologo=true&model=black-forest-labs/flux.1-schnell"
             )
@@ -79,15 +78,12 @@ def generate_video():
             anim_clip = add_zoom_animation(img_path, scene_duration)
             clips.append(anim_clip)
 
-        # 3. Join Animated Scenes
         final_video = concatenate_videoclips(clips, method="compose")
 
-        # 4. Sync Voice Audio with Video
         voice_duration = min(audio_clip.duration, total_duration)
         voice_clip = audio_clip.subclip(0, voice_duration)
         final_video = final_video.set_audio(voice_clip)
 
-        # 5. Export Lightweight 10-sec Animated MP4
         final_video.write_videofile(
             output_video,
             fps=12,
