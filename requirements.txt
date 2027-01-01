@@ -1,5 +1,5 @@
 flask
-edge-tts
+gtts
 requests
 moviepy==1.0.3
 pillow
