@@ -43,7 +43,6 @@ def generate_free_2d_cartoon(english_prompt, scene_num):
         img.save(img_path, quality=85)
     except Exception as img_err:
         print(f"Image fetch failed: {img_err}", flush=True)
-        # जर फ्री इमेज सर्व्हर स्लो असेल तर सुंदर ग्रेडियंट बॅकग्राउंड तयार करणे (क्रॅश टाळण्यासाठी)
         img = Image.new("RGB", (540, 960), color=(35, 65, 110) if scene_num == 1 else (85, 50, 95))
         draw = ImageDraw.Draw(img)
         draw.ellipse((150, 150, 390, 390), fill=(255, 200, 80))
