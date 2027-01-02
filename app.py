@@ -1,9 +1,10 @@
 import os
+import traceback
 import asyncio
 import requests
 import urllib.parse
 from io import BytesIO
-from PIL import Image
+from PIL import Image, ImageDraw
 import edge_tts
 from deep_translator import GoogleTranslator
 from flask import Flask, request, send_file, jsonify
@@ -33,13 +34,21 @@ def generate_free_2d_cartoon(english_prompt, scene_num):
     encoded_prompt = urllib.parse.quote(styled_prompt)
     image_url = f"https://pollinations.ai{encoded_prompt}?width=540&height=960&nologo=true&seed={scene_num * 99}"
     
-    headers = {"User-Agent": "Mozilla/5.0"}
-    response = requests.get(image_url, headers=headers, timeout=60)
-    response.raise_for_status()
-    
-    img = Image.open(BytesIO(response.content)).convert("RGB").resize((540, 960))
     img_path = f"scene_{scene_num}.jpg"
-    img.save(img_path, quality=85)
+    try:
+        headers = {"User-Agent": "Mozilla/5.0"}
+        response = requests.get(image_url, headers=headers, timeout=45)
+        response.raise_for_status()
+        img = Image.open(BytesIO(response.content)).convert("RGB").resize((540, 960))
+        img.save(img_path, quality=85)
+    except Exception as img_err:
+        print(f"Image fetch failed: {img_err}", flush=True)
+        # जर फ्री इमेज सर्व्हर स्लो असेल तर सुंदर ग्रेडियंट बॅकग्राउंड तयार करणे (क्रॅश टाळण्यासाठी)
+        img = Image.new("RGB", (540, 960), color=(35, 65, 110) if scene_num == 1 else (85, 50, 95))
+        draw = ImageDraw.Draw(img)
+        draw.ellipse((150, 150, 390, 390), fill=(255, 200, 80))
+        img.save(img_path, quality=85)
+        
     return img_path
 
 @app.route("/generate", methods=["GET"])
@@ -51,7 +60,10 @@ def generate_video():
     clips = []
 
     try:
-        english_prompt = GoogleTranslator(source='auto', target='en').translate(user_text)
+        try:
+            english_prompt = GoogleTranslator(source='auto', target='en').translate(user_text)
+        except Exception:
+            english_prompt = user_text
 
         asyncio.run(create_real_voice(user_text, audio_file))
         audio_clip = AudioFileClip(audio_file)
@@ -73,6 +85,8 @@ def generate_video():
         return send_file(output_video, mimetype="video/mp4", as_attachment=True)
 
     except Exception as e:
+        err_details = traceback.format_exc()
+        print("SERVER ERROR:", err_details, flush=True)
         return jsonify({"error": str(e)}), 500
 
     finally:
