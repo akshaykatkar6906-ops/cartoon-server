@@ -1,5 +1,6 @@
 flask
-gtts
 requests
+Pillow
+edge-tts
+deep-translator
 moviepy==1.0.3
-pillow
