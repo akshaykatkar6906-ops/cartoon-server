@@ -5,6 +5,10 @@ import requests
 import urllib.parse
 from io import BytesIO
 from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw
+
+if not hasattr(Image, 'ANTIALIAS'):
+    Image.ANTIALIAS = Image.LANCZOS
 import edge_tts
 from deep_translator import GoogleTranslator
 from flask import Flask, request, send_file, jsonify
